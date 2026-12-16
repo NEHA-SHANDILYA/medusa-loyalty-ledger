@@ -1,0 +1,48 @@
+# Local infra for developing and load-testing medusa-loyalty-ledger.
+# Medusa itself runs on the host (npx medusa develop) and connects to these.
+#   DATABASE_URL=postgres://medusa:medusa@localhost:5432/medusa_loyalty
+#   REDIS_URL=redis://localhost:6379
+name: medusa-loyalty-ledger
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: medusa
+      POSTGRES_PASSWORD: medusa   # local dev only
+      POSTGRES_DB: medusa_loyalty
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Log slow statements and lock waits; useful while load testing.
+    command:
+      - postgres
+      - -c
+      - log_min_duration_statement=200
+      - -c
+      - log_lock_waits=on
+      - -c
+      - max_connections=200
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medusa -d medusa_loyalty"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:
